@@ -1,0 +1,163 @@
+// Apex GP — core state and initialization
+const $=(s,root=document)=>root.querySelector(s);
+const $$=(s,root=document)=>Array.from(root.querySelectorAll(s));
+
+const DEFAULT_STATE={
+  money:42.8,
+  season:2025,
+  upgrades:{power:2,aero:2,reliability:2,tyres:1},
+  staff:[],
+  sponsors:['ARAMCO','ARAMCO'],
+  race:{phase:'qualifying',lap:0,position:11,pit:false,paused:false,started:false,
+        tyre:'soft',pace:'balanced',speed:1,view:'track',points:24,season:1}
+};
+
+function loadState(){
+  try{
+    const saved=JSON.parse(localStorage.getItem('apex-save'));
+    if(saved&&typeof saved==='object'){
+      return {...DEFAULT_STATE,...saved,
+        upgrades:{...DEFAULT_STATE.upgrades,...(saved.upgrades||{})},
+        staff:Array.isArray(saved.staff)?saved.staff:[],
+        sponsors:Array.isArray(saved.sponsors)?saved.sponsors:[],
+        race:{...DEFAULT_STATE.race,...(saved.race||{})}
+      };
+    }
+  }catch(e){console.warn('Could not restore Apex GP save',e)}
+  return JSON.parse(JSON.stringify(DEFAULT_STATE));
+}
+let state=loadState();
+let page='overview';
+let raceTimer=null;
+let simClock=state.race.lap||0;
+
+function save(){try{localStorage.setItem('apex-save',JSON.stringify(state));}catch(e){console.warn('Could not save game',e)}}
+
+
+function racePage(){const r=state.race,phase=r.phase;let status=phase==='qualifying'?'QUALIFYING SESSION':phase==='ready'?'RACE WEEKEND · GRID SET':phase==='running'?'LIVE RACE CONTROL':phase==='finished'?'CHEQUERED FLAG · RACE COMPLETE':'RACE CONTROL';let btn=phase==='qualifying'?'RUN QUALIFYING':phase==='ready'?'START GRAND PRIX':phase==='running'?(r.paused?'RESUME RACE':'PAUSE RACE'):phase==='finished'?'NEXT GRAND PRIX':'ENTER RACE';let pos=phase==='running'||phase==='finished'?`${String(r.position).padStart(2,'0')}<small> / 20</small>`:'<small>GRID POSITION</small>';return `${pageHead(`ROUND 04 · SAKHIR · ${status}`,`RACE <em>CONTROL</em>`,'Make the calls. Manage the tyres. Bring it home.',`<div class="control-row"><button class="control-button ${r.view==='track'?'active':''}" data-view="track">TRACK</button><button class="control-button ${r.view==='cockpit'?'active':''}" data-view="cockpit">DRIVER VIEW</button></div>`)}<div class="race-control-layout"><div><div class="race-screen"><canvas id="race-canvas"></canvas><div class="race-hud-top"><div class="race-badge">BAHRAIN GP <b>· ROUND 04</b><br><span id="race-status-label">${phase==='running'?'GREEN FLAG':'SESSION CONTROL'}</span></div><div class="race-position" id="race-position">${pos}</div></div><div class="race-hud-bottom"><div class="hud-data"><div class="hud-box"><small>LAP</small><b id="hud-lap">${String(r.lap).padStart(2,'0')} <span>/ 57</span></b></div><div class="hud-box"><small>TYRES</small><b id="hud-tyre">${r.tyre.toUpperCase()} <span>· ${phase==='running'?Math.max(0,100-r.lap*2)+'%':'NEW'}</span></b></div><div class="hud-box"><small>FUEL</small><b id="hud-fuel">${Math.max(0,100-Math.floor(r.lap*1.7))}<span> KG</span></b></div><div class="hud-box"><small>GAP TO P1</small><b id="hud-gap">${phase==='running'?`+${(28+Math.max(0,r.position-1)*1.8).toFixed(1)}`:'—'}<span> SEC</span></b></div></div><div class="race-badge"><b>DRS</b> ${phase==='running'&&r.lap>3?'AVAILABLE':'DISABLED'}</div></div></div><div class="telemetry-line"><span>ENGINE <b>${r.pace==='push'?'HIGH':'OPTIMAL'}</b></span><span>ERS <b>${r.pace==='push'?'DEPLOY':'HARVEST'}</b></span><span>TRACK <b>DRY · 31°C</b></span><span>WIND <b>8 KM/H →</b></span></div></div><aside class="race-side"><article class="panel mini-timing"><h3>LIVE TIMING <span class="chip" style="float:right">${phase==='running'?'LIVE':'GRID'}</span></h3>${timingRows()}</article><article class="panel race-controls"><h3>STRATEGY &amp; TACTICS</h3><label class="control-label">DRIVER PACE</label><div class="race-control-buttons"><button data-pace="conserve" class="${r.pace==='conserve'?'active':''}">CONSERVE</button><button data-pace="balanced" class="${r.pace==='balanced'?'active':''}">BALANCED</button><button data-pace="push" class="${r.pace==='push'?'active':''}">PUSH</button></div><label class="control-label">TYRE COMPOUND</label><select class="tactic-select" id="tyre-select"><option ${r.tyre==='soft'?'selected':''}>soft</option><option ${r.tyre==='medium'?'selected':''}>medium</option><option ${r.tyre==='hard'?'selected':''}>hard</option></select><label class="control-label">RACE COMMAND</label><div class="race-control-buttons"><button data-speed="1" class="${r.speed===1?'active':''}">1× REALTIME</button><button data-speed="4" class="${r.speed===4?'active':''}">4× FAST</button><button id="pit-button" ${phase!=='running'||r.pit?'disabled':''}>${r.pit?'PIT USED':'PIT NOW'}</button></div><button id="session-button" class="primary-button full-width">${btn} <span>→</span></button></article></aside></div>`}
+function timingRows(){let r=state.race,names=[['1','M. VERSTAPPEN','RED BULL'],['2','L. NORRIS','MCLAREN'],['3','C. LECLERC','FERRARI'],['4','C. SAINZ','APEX GP'],[String(Math.max(1,r.position)), 'A. ALBON','APEX GP']];if(r.phase==='running'){names=names.map((n,i)=>i===4?[String(r.position),'A. ALBON','APEX GP']:n);names.sort((a,b)=>Number(a[0])-Number(b[0]))}return names.map((n,i)=>`<div class="timing-row"><span class="pos">${String(n[0]).padStart(2,'0')}</span><span class="team-bar" style="background:${n[2]==='APEX GP'?'var(--lime)':n[2]==='MCLAREN'?'#ff974a':'#ed4c53'}"></span><strong>${n[1]}</strong><em>${i===0?'LEADER':i===4&&r.phase==='running'?`+${(28+Math.max(0,r.position-1)*1.8).toFixed(1)}s`:'+'+(i*1.34).toFixed(1)+'s'}</em></div>`).join('')}
+function bindDynamic(){ $$('[data-upgrade]').forEach(b=>b.onclick=()=>{let k=b.dataset.upgrade,l=state.upgrades[k],cost=upgradeCost(l);if(l<5&&state.money>=cost){state.money-=cost;state.upgrades[k]++;save();renderPage('car');notify(`${k.toUpperCase()} upgrade commissioned · ${fmtMoney(cost)}`)}});$$('[data-hire]').forEach(b=>b.onclick=()=>{let cost=Number(b.dataset.cost),name=b.dataset.hire;if(state.money>=cost&&!state.staff.includes(name)){state.money-=cost;state.staff.push(name);save();renderPage('people');notify(`${name} signed to Apex GP`)}});$$('[data-sponsor]').forEach(b=>b.onclick=()=>{let amount=Number(b.dataset.signing),name=b.dataset.sponsor;if(state.money>=0&&!state.sponsors.includes(name)&&state.sponsors.length<4){state.money+=amount;state.sponsors.push(name);save();renderPage('sponsors');notify(`${name} partnership signed · +$${amount.toFixed(1)}M`)}});$$('[data-view]').forEach(b=>b.onclick=()=>{state.race.view=b.dataset.view;renderPage('race')});$$('[data-pace]').forEach(b=>b.onclick=()=>{state.race.pace=b.dataset.pace;$$('[data-pace]').forEach(x=>x.classList.toggle('active',x.dataset.pace===state.race.pace));notify(`Driver pace set to ${state.race.pace.toUpperCase()}`)});$$('[data-speed]').forEach(b=>b.onclick=()=>{state.race.speed=Number(b.dataset.speed);$$('[data-speed]').forEach(x=>x.classList.toggle('active',x===b))});const ts=$('#tyre-select');if(ts)ts.onchange=()=>{state.race.tyre=ts.value;notify(`Strategy updated · ${ts.value.toUpperCase()} tyres`)};const sb=$('#session-button');if(sb)sb.onclick=advanceSession;const pb=$('#pit-button');if(pb)pb.onclick=pitStop}
+function advanceSession(){let r=state.race;if(r.phase==='qualifying'){r.position=9+Math.floor(Math.random()*7);r.phase='ready';save();renderPage('race');notify(`Qualifying complete · P${r.position} on the grid`)}else if(r.phase==='ready'){r.phase='running';r.started=true;r.lap=0;r.pit=false;r.paused=false;simClock=0;save();renderPage('race');startSimulation();notify('Lights out! Lights out! The Bahrain Grand Prix is underway.') }else if(r.phase==='running'){r.paused=!r.paused;$('#session-button').innerHTML=(r.paused?'RESUME RACE':'PAUSE RACE')+' <span>→</span>';$('#race-status-label').textContent=r.paused?'RED FLAG · SIM PAUSED':'GREEN FLAG';save()}else if(r.phase==='finished'){r.phase='qualifying';r.lap=0;r.position=11;r.pit=false;r.started=false;r.season++;save();nav('overview');notify('Next round loaded · your team is ready for the challenge.')}}
+function startSimulation(){clearInterval(raceTimer);raceTimer=setInterval(()=>{let r=state.race;if(r.phase!=='running'||r.paused)return;simClock+=.48*(r.speed||1)*(r.pace==='push'?1.08:r.pace==='conserve'?.90:1);r.lap=Math.min(57,Math.floor(simClock));if(r.pace==='push'&&Math.random()<.18)r.position=Math.min(20,r.position+1);else if(r.pace!=='conserve'&&Math.random()<.12)r.position=Math.max(1,r.position-1);if(r.lap>=57){r.phase='finished';r.lap=57;clearInterval(raceTimer);let pts=Math.max(0,11-r.position)*2;if(r.position<=10){state.money+=2.4;state.race.points+=pts;state.sponsors.forEach(()=>state.money+=.8);notify(`Chequered flag! P${r.position} · ${pts} points · +$${(2.4+state.sponsors.length*.8).toFixed(1)}M`)}else notify(`Chequered flag! P${r.position} · tough race, regroup for the next round.`);save();renderPage('race');return}save();updateRaceHud()},1000)}
+function updateRaceHud(){if(page!=='race')return;const r=state.race;let l=$('#hud-lap');if(l)l.innerHTML=`${String(r.lap).padStart(2,'0')} <span>/ 57</span>`;let t=$('#hud-tyre');if(t)t.innerHTML=`${r.tyre.toUpperCase()} <span>· ${Math.max(0,100-r.lap*2)}%</span>`;let f=$('#hud-fuel');if(f)f.innerHTML=`${Math.max(0,100-Math.floor(r.lap*1.7))}<span> KG</span>`;let g=$('#hud-gap');if(g)g.innerHTML=`+${(28+Math.max(0,r.position-1)*1.8).toFixed(1)}<span> SEC</span>`;let p=$('#race-position');if(p)p.innerHTML=`${String(r.position).padStart(2,'0')}<small> / 20</small>`;let status=$('#race-status-label');if(status)status.textContent=r.phase==='finished'?'CHEQUERED FLAG':'GREEN FLAG';let timing=$('.mini-timing');if(timing)timing.innerHTML=`<h3>LIVE TIMING <span class="chip" style="float:right">${r.phase==='running'?'LIVE':'GRID'}</span></h3>${timingRows()}`;let btn=$('#session-button');if(btn){btn.innerHTML=r.phase==='finished'?'NEXT GRAND PRIX <span>→</span>':r.paused?'RESUME RACE <span>→</span>':'PAUSE RACE <span>→</span>';const pit=$('#pit-button');if(pit)pit.disabled=r.phase!=='running'||r.pit}}
+function pitStop(){let r=state.race;if(r.phase!=='running'||r.pit)return;r.pit=true;simClock=Math.max(simClock-2.5,0);r.position=Math.min(20,r.position+2);state.money-=2.5;save();updateRaceHud();const b=$('#pit-button');if(b){b.disabled=true;b.textContent='PIT USED'}notify('Pit stop complete · 2.5 seconds lost · fresh tyres fitted')}
+function setupRaceCanvas(){let c=$('#race-canvas');if(!c)return;resizeCanvas(c);drawRace(c.getContext('2d'),c.width,c.height);}
+function resizeCanvas(c){const r=c.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2),w=Math.max(1,Math.round(r.width*dpr)),h=Math.max(1,Math.round(r.height*dpr));if(c.width!==w||c.height!==h){c.width=w;c.height=h}}
+function drawTrack(ctx,w,h){if(w<1||h<1)return;ctx.clearRect(0,0,w,h);if($('#track-canvas')?.dataset.mode==='cockpit'){drawCockpit(ctx,w,h,0);return}const g=ctx.createLinearGradient(0,0,w,h);g.addColorStop(0,'#26383b');g.addColorStop(.5,'#1a302f');g.addColorStop(1,'#293b31');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);let rng=17;for(let i=0;i<150;i++){rng=(rng*9301+49297)%233280;let x=rng/233280*w;rng=(rng*9301+49297)%233280;let y=rng/233280*h;ctx.fillStyle=i%3?'#94a07212':'#e4d4aa14';ctx.fillRect(x,y,2,1)}ctx.fillStyle='#26343a';ctx.fillRect(w*.6,0,w*.4,h*.38);for(let i=0;i<18;i++){ctx.fillStyle=i%2?'#47555a':'#566267';ctx.fillRect(w*.62+i*w*.022,h*.07,w*.014,h*.25)}ctx.fillStyle='#b9c6ba';ctx.fillRect(w*.64,h*.30,w*.28,2);const pts=[[.12,.60],[.17,.45],[.29,.40],[.36,.29],[.50,.28],[.56,.37],[.72,.36],[.83,.45],[.85,.60],[.77,.68],[.68,.67],[.65,.78],[.49,.79],[.43,.69],[.32,.70],[.26,.78],[.16,.75],[.11,.67]];let path=ctx=>{ctx.beginPath();pts.forEach((p,i)=>{let x=p[0]*w,y=p[1]*h;if(i===0)ctx.moveTo(x,y);else{let prev=pts[i-1];ctx.quadraticCurveTo(prev[0]*w,prev[1]*h,(prev[0]+p[0])*w/2,(prev[1]+p[1])*h/2)}});ctx.closePath()};path(ctx);ctx.lineJoin='round';ctx.strokeStyle='#c8cdba';ctx.lineWidth=h*.13;ctx.stroke();ctx.strokeStyle='#efefdc';ctx.lineWidth=h*.105;ctx.stroke();ctx.strokeStyle='#303a3a';ctx.lineWidth=h*.095;ctx.stroke();ctx.strokeStyle='#687271';ctx.lineWidth=1;ctx.setLineDash([4,5]);ctx.stroke();ctx.setLineDash([]);path(ctx);ctx.strokeStyle='#c94744';ctx.lineWidth=h*.009;ctx.stroke();let colors=['#d9eb3a','#ff5557','#f0f4e7','#ff9847','#67bbef'];for(let i=0;i<12;i++){let p=pts[(i*3+Math.floor(Date.now()/1500))%pts.length],x=p[0]*w,y=p[1]*h;ctx.save();ctx.translate(x,y);ctx.rotate(i*.53);ctx.fillStyle='#080c0d';ctx.fillRect(-4,-3,9,7);ctx.fillStyle=colors[i%colors.length];ctx.fillRect(-5,-2,10,4);ctx.restore()}for(let i=0;i<12;i++){let x=w*(.08+i*.075),y=h*(i%2?.10:.16);ctx.fillStyle='#ffc66855';ctx.fillRect(x,y,2,3);ctx.fillStyle='#fff6bd';ctx.fillRect(x,y,1,1)}ctx.fillStyle='#b5c4b8';ctx.font=`${Math.max(8,h*.028)}px monospace`;ctx.fillText('SAKHIR INTERNATIONAL CIRCUIT',w*.67,h*.91)}
+function drawCockpit(ctx,w,h,lap){let grd=ctx.createLinearGradient(0,0,0,h*.65);grd.addColorStop(0,'#73899a');grd.addColorStop(.53,'#c2a977');grd.addColorStop(1,'#69766a');ctx.fillStyle=grd;ctx.fillRect(0,0,w,h);ctx.fillStyle='#a77f52';ctx.beginPath();ctx.moveTo(0,h*.62);ctx.lineTo(w*.31,h*.45);ctx.lineTo(w*.7,h*.45);ctx.lineTo(w,h*.62);ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.fill();ctx.fillStyle='#242a2c';ctx.beginPath();ctx.moveTo(w*.40,h*.44);ctx.lineTo(w*.60,h*.44);ctx.lineTo(w*.88,h);ctx.lineTo(w*.12,h);ctx.closePath();ctx.fill();ctx.strokeStyle='#eee8d6';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(w*.40,h*.44);ctx.lineTo(w*.12,h);ctx.moveTo(w*.60,h*.44);ctx.lineTo(w*.88,h);ctx.stroke();ctx.strokeStyle='#d9c444';ctx.setLineDash([14,18]);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(w*.50,h*.48);ctx.lineTo(w*.50,h);ctx.stroke();ctx.setLineDash([]);for(let i=0;i<24;i++){let y=h*.51+i*h*.019,dx=(y/h)*w*.22;ctx.fillStyle=i%2?'#cf3437':'#f2f0e8';ctx.fillRect(w*.5-dx-6,y,6,Math.max(2,h*.009));ctx.fillRect(w*.5+dx,y,6,Math.max(2,h*.009))}ctx.fillStyle='#111518';ctx.beginPath();ctx.moveTo(0,h*.76);ctx.quadraticCurveTo(w*.25,h*.68,w*.37,h*.8);ctx.lineTo(w*.42,h);ctx.lineTo(0,h);ctx.fill();ctx.beginPath();ctx.moveTo(w,h*.76);ctx.quadraticCurveTo(w*.75,h*.68,w*.63,h*.8);ctx.lineTo(w*.58,h);ctx.lineTo(w,h);ctx.fill();ctx.fillStyle='#090c0e';ctx.beginPath();ctx.ellipse(w*.5,h*.96,w*.22,h*.18,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#889397';ctx.lineWidth=Math.max(3,w*.008);ctx.beginPath();ctx.arc(w*.5,h*.96,w*.18,Math.PI*1.12,Math.PI*1.88);ctx.stroke();ctx.fillStyle='#d5f276';ctx.font=`bold ${Math.max(11,h*.033)}px monospace`;ctx.fillText(`LAP ${String(lap).padStart(2,'0')}  ·  ${state.race.pace.toUpperCase()}  ·  DRS`,w*.39,h*.87);for(let i=0;i<5;i++){ctx.fillStyle=i<3?'#c8f44f':'#687276';ctx.beginPath();ctx.arc(w*.46+i*w*.02,h*.92,3,0,Math.PI*2);ctx.fill()}}
+function drawRace(ctx,w,h){ctx.clearRect(0,0,w,h);const r=state.race;if(r.view==='cockpit'){drawCockpit(ctx,w,h,r.lap);return}const bg=ctx.createLinearGradient(0,0,0,h);bg.addColorStop(0,'#334f58');bg.addColorStop(.55,'#465b53');bg.addColorStop(1,'#172329');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);ctx.fillStyle='#222c2f';for(let i=0;i<15;i++){let x=i*w/12;ctx.fillRect(x,h*.28,w*.035,h*.09);ctx.fillStyle=i%2?'#c75b45':'#556875'}ctx.fillStyle='#b68e55';ctx.fillRect(0,h*.45,w,h*.55);for(let i=0;i<12;i++){ctx.fillStyle=i%2?'#eadbb4':'#a78557';ctx.fillRect((i*137)%w,h*.48+(i%3)*h*.09,w*.08,h*.012)}ctx.save();ctx.translate(w*.5,h*.45);ctx.scale(w/900,h/420);ctx.translate(-450,-185);let pts=[[120,205],[180,130],[280,110],[330,67],[435,62],[485,94],[605,91],[705,128],[738,183],[695,220],[620,214],[590,270],[470,277],[420,237],[315,240],[260,280],[160,267],[112,230]];ctx.beginPath();pts.forEach((p,i)=>{if(!i)ctx.moveTo(...p);else{let q=pts[i-1];ctx.quadraticCurveTo(...q,(q[0]+p[0])/2,(q[1]+p[1])/2)}});ctx.closePath();ctx.strokeStyle='#ded9c4';ctx.lineWidth=63;ctx.stroke();ctx.strokeStyle='#313839';ctx.lineWidth=52;ctx.stroke();ctx.setLineDash([10,12]);ctx.strokeStyle='#777d78';ctx.lineWidth=1;ctx.stroke();ctx.setLineDash([]);for(let i=0;i<18;i++){let p=pts[(i*4+Math.floor(r.lap/2))%pts.length];ctx.fillStyle=i%2?'#d94b47':'#e8e4d7';ctx.fillRect(p[0]-4,p[1]-25,8,50)}const colors=['#d5ef43','#ef464c','#f3f2e8','#ff8c49','#50a9eb'];for(let i=0;i<20;i++){let p=pts[(i*3+Math.floor(r.lap/2))%pts.length];ctx.save();ctx.translate(p[0]+(i%3)*3,p[1]+(i%2)*6);ctx.rotate(i*.44);ctx.fillStyle='#070b0c';ctx.fillRect(-11,-6,22,12);ctx.fillStyle=colors[i%5];ctx.fillRect(-10,-4,19,8);ctx.restore()}ctx.restore();ctx.fillStyle='#e6eadb';ctx.font=`${Math.max(10,h*.025)}px monospace`;ctx.fillText('BAHRAIN INTERNATIONAL CIRCUIT  ·  SAKHIR',w*.05,h*.93);ctx.fillStyle='#d2e77b';ctx.fillRect(w*.05,h*.88,w*.11,2)}
+let clockSecs=0;setInterval(()=>{clockSecs++;let el=$('#countdown');if(el&&page==='overview'){let sec=Math.max(0,18*3600+42*60-clockSecs),hh=String(Math.floor(sec/3600)).padStart(2,'0'),mm=String(Math.floor(sec%3600/60)).padStart(2,'0'),ss=String(sec%60).padStart(2,'0');el.innerHTML=`${hh}<span>:</span>${mm}<span>:</span>${ss}`}},1000);
+function paint(){let c=$('#track-canvas');if(c){resizeCanvas(c);drawTrack(c.getContext('2d'),c.width,c.height)}let rc=$('#race-canvas');if(rc){resizeCanvas(rc);drawRace(rc.getContext('2d'),rc.width,rc.height)}}
+window.addEventListener('resize',paint);
+setInterval(paint,100);
+
+function fmtMoney(value){
+  const n=Number(value)||0;
+  return `$${n.toFixed(1)}M`;
+}
+
+function upgradeCost(level){
+  return [2.4,3.2,4.6,6.1,8.5][Math.max(0,Math.min(4,level))]||8.5;
+}
+
+function updateMoney(){
+  const top=$('#money-top'),stat=$('#money-stat');
+  if(top)top.textContent=fmtMoney(state.money);
+  if(stat)stat.innerHTML=`${fmtMoney(state.money).replace('M','')}<small>M</small>`;
+}
+
+function notify(message){
+  const toast=$('#toast');
+  if(!toast)return;
+  toast.textContent=message;
+  toast.classList.add('show');
+  clearTimeout(notify.timer);
+  notify.timer=setTimeout(()=>toast.classList.remove('show'),3200);
+}
+
+function pageHead(kicker,title,subtitle,actions=''){
+  return `<div class="page-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span>${kicker}</div><h1>${title}</h1>${subtitle?`<p class="page-subtitle">${subtitle}</p>`:''}</div>${actions}</div>`;
+}
+
+function carPage(){
+  const labels={power:['POWER UNIT','Power'],aero:['AERODYNAMICS','Aerodynamics'],reliability:['RELIABILITY','Reliability'],tyres:['TYRE DEVELOPMENT','Tyres']};
+  const cards=Object.keys(labels).map(key=>{
+    const level=state.upgrades[key]||0,cost=upgradeCost(level),atMax=level>=5;
+    const icon=key==='power'?'PU':key==='aero'?'AR':key==='reliability'?'RL':'TY';
+    const pips=[1,2,3,4,5].map(n=>`<i class="${n<=level?'filled':''}"></i>`).join('');
+    return `<article class="panel upgrade-card"><div class="upgrade-icon">${icon}</div><div class="upgrade-copy"><div class="section-kicker">${labels[key][0]}</div><h3>${labels[key][1]}</h3><div class="level-pips">${pips}</div></div><div class="upgrade-action"><span>${atMax?'MAX LEVEL':`LVL ${level} / 5`}</span><button class="primary-button compact" data-upgrade="${key}" ${atMax?'disabled':''}>${atMax?'MAXED':`${fmtMoney(cost)} · UPGRADE`}</button></div></article>`;
+  }).join('');
+  return `${pageHead('ENGINE & CHASSIS','CAR <em>&amp; R&amp;D</em>','Develop the machine and close the performance gap.')}<div class="management-grid"><section><div class="section-heading"><h2>DEVELOPMENT TREE</h2><span>SEASON 2025</span></div>${cards}</section><aside class="panel panel-pad car-spec"><div class="panel-title"><h3>CAR SPECIFICATION</h3><span>AP25</span></div><div class="spec-row"><span>PERFORMANCE</span><b>${78+Object.values(state.upgrades).reduce((a,b)=>a+b,0)} / 100</b></div><div class="spec-row"><span>CHASSIS</span><b>COMPETITIVE</b></div><div class="spec-row"><span>WEIGHT</span><b>800 KG</b></div><div class="spec-row"><span>POWER UNIT</span><b>HYBRID V6</b></div></aside></div>`;
+}
+
+function peoplePage(){
+  const staff=[['JAMES DOWLING','TEAM PRINCIPAL','team-cost','Leadership'],['MAYA PETERS','CHIEF ENGINEER','engineering-cost','Engineering'],['LUCA RICCI','RACE ENGINEER','race-cost','Race engineering'],['S. MORGAN','HEAD OF STRATEGY','strategy-cost','Strategy']];
+  const cards=staff.map((s,i)=>{const cost=[1.8,2.6,1.4,2.1][i],signed=state.staff.includes(s[0]);return `<article class="panel person-card"><div class="person-avatar">${s[0].split(' ').map(x=>x[0]).join('')}</div><div><div class="section-kicker">${s[3].toUpperCase()}</div><h3>${s[0]}</h3><p>${s[1]}</p></div><button class="primary-button compact" data-hire="${s[0]}" data-cost="${cost}" ${signed?'disabled':''}>${signed?'SIGNED':fmtMoney(cost)}</button></article>`}).join('');
+  return `${pageHead('OPERATIONS','PERSONNEL','Build a world-class team beneath the driver.')}<div class="section-heading"><h2>TEAM DIRECTORY</h2><span>${4+state.staff.length} MEMBERS</span></div><div class="people-grid">${cards}</div>`;
+}
+
+function financePage(){
+  const expenses=state.staff.length*1.15+Object.values(state.upgrades).reduce((a,b)=>a+b,0)*.18;
+  return `${pageHead('COMMERCIAL','FINANCES','Monitor liquidity and race-weekend income.')}<div class="management-grid"><section class="panel panel-pad"><div class="panel-title"><h3>CASHFLOW</h3><span>APRIL 2025</span></div><div class="finance-value">${fmtMoney(state.money)}</div><div class="spec-row"><span>RACE REVENUE</span><b class="positive">+$3.2M</b></div><div class="spec-row"><span>SALARY &amp; OPERATIONS</span><b>-${expenses.toFixed(1)}M</b></div><div class="spec-row"><span>R&amp;D SPEND</span><b>-${(Object.values(state.upgrades).reduce((a,b)=>a+b,0)*.12).toFixed(1)}M</b></div></section><aside class="panel panel-pad"><div class="panel-title"><h3>TEAM VALUE</h3></div><div class="finance-value">$86.4M</div><p class="muted-copy">Available capital is preserved locally across sessions.</p></aside></div>`;
+}
+
+function sponsorsPage(){
+  const offers=[['APEX ENERGY',3.8],['NORTHSTAR',2.7],['VELOCITY LABS',4.4],['ORBITAL BANK',3.1]];
+  const cards=offers.map(([name,amount])=>{const signed=state.sponsors.includes(name);return `<article class="panel sponsor-card"><div class="sponsor-logo">${name.split(' ').map(x=>x[0]).join('')}</div><div><div class="section-kicker">COMMERCIAL PARTNER</div><h3>${name}</h3><p>Season partnership · ${fmtMoney(amount)} signing bonus</p></div><button class="primary-button compact" data-sponsor="${name}" data-signing="${amount}" ${signed?'disabled':''}>${signed?'PARTNERED':'SIGN DEAL'}</button></article>`}).join('');
+  return `${pageHead('COMMERCIAL','SPONSORS','Secure partners and strengthen the team balance sheet.')}<div class="section-heading"><h2>AVAILABLE PARTNERS</h2><span>${state.sponsors.length} ACTIVE</span></div><div class="people-grid">${cards}</div>`;
+}
+
+function standingsPage(){
+  const drivers=[['01','M. VERSTAPPEN','RED BULL RACING','86'],['02','L. NORRIS','MCLAREN','78'],['03','C. LECLERC','FERRARI','65'],['04','G. RUSSELL','MERCEDES','54'],['05','O. PIASTRI','MCLAREN','49'],['08','A. ALBON','APEX GRAND PRIX',String(state.race.points)]];
+  const rows=drivers.map((d,i)=>`<div class="standing-row ${d[2]==='APEX GRAND PRIX'?'own':''}"><span class="rank">${d[0]}</span><span class="standing-name">${d[1]}<small>${d[2]}</small></span><b>${d[3]} <small>PTS</small></b></div>`).join('');
+  return `${pageHead('CHAMPIONSHIP','STANDINGS','2025 world championship table.')}<div class="management-grid"><section class="panel standings-full"><div class="panel-title"><h3>DRIVER CHAMPIONSHIP</h3><span>AFTER ROUND 04</span></div>${rows}</section><aside class="panel panel-pad"><div class="panel-title"><h3>CONSTRUCTORS</h3></div><div class="spec-row"><span>APEX GRAND PRIX</span><b>${String(state.race.points)} PTS</b></div></aside></div>`;
+}
+
+function renderPage(name){
+  page=name;
+  $$('.page').forEach(section=>section.classList.toggle('hidden',section.id!==`page-${name}`));
+  $$('[data-page]').forEach(button=>button.classList.toggle('active',button.dataset.page===name));
+  const breadcrumb=$('#breadcrumb-page');
+  if(breadcrumb)breadcrumb.textContent=name==='car'?'CAR & R&D':name.toUpperCase().replace('PEOPLE','PERSONNEL');
+
+  if(name==='race')$('#page-race').innerHTML=racePage();
+  else if(name==='car')$('#page-car').innerHTML=carPage();
+  else if(name==='people')$('#page-people').innerHTML=peoplePage();
+  else if(name==='finance')$('#page-finance').innerHTML=financePage();
+  else if(name==='sponsors')$('#page-sponsors').innerHTML=sponsorsPage();
+  else if(name==='standings')$('#page-standings').innerHTML=standingsPage();
+
+  updateMoney();
+  bindDynamic();
+  if(name==='race')setupRaceCanvas();
+  if(name==='overview')paint();
+}
+
+function nav(name){
+  if(!['overview','race','car','people','finance','sponsors','standings'].includes(name))name='overview';
+  renderPage(name);
+  if(location.hash!==`#${name}`)history.replaceState(null,'',`#${name}`);
+}
+
+function init(){
+  updateMoney();
+  renderPage(page);
+  $$('[data-page]').forEach(button=>button.onclick=()=>nav(button.dataset.page));
+  const raceAction=$('#race-action');
+  if(raceAction)raceAction.onclick=()=>nav('race');
+  $$('[data-jump]').forEach(button=>button.onclick=()=>nav(button.dataset.jump));
+  const viewToggle=$('#view-toggle');
+  if(viewToggle)viewToggle.onclick=()=>{
+    const canvas=$('#track-canvas');
+    if(!canvas)return;
+    canvas.dataset.mode=canvas.dataset.mode==='cockpit'?'track':'cockpit';
+    $('#view-label').textContent=canvas.dataset.mode==='cockpit'?'DRIVER VIEW':'TRACK VIEW';
+    paint();
+  };
+  if(state.race.phase==='running')startSimulation();
+  paint();
+}
+
+window.addEventListener('resize',paint);
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});
+else init();

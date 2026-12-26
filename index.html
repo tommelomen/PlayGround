@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080d12">
+  <title>Apex GP — Motorsport Manager</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#overview" aria-label="Apex GP home"><span class="brand-mark"><i></i><i></i><i></i></span><span class="brand-name">APEX<span>GP</span></span></a>
+      <div class="season-tag"><span class="live-dot"></span> 2025 SEASON <span class="round-tag">ROUND 04</span></div>
+      <div class="nav-caption">TEAM HQ</div>
+      <nav class="main-nav" aria-label="Main navigation">
+        <button class="nav-item active" data-page="overview"><span class="nav-icon">◫</span> Overview</button>
+        <button class="nav-item" data-page="race"><span class="nav-icon">◉</span> Race weekend <span class="nav-badge">LIVE</span></button>
+        <button class="nav-item" data-page="car"><span class="nav-icon">⌁</span> Car &amp; R&amp;D</button>
+        <button class="nav-item" data-page="people"><span class="nav-icon">♙</span> Personnel</button>
+        <button class="nav-item" data-page="finance"><span class="nav-icon">＄</span> Finances</button>
+        <button class="nav-item" data-page="sponsors"><span class="nav-icon">◇</span> Sponsors</button>
+        <button class="nav-item" data-page="standings"><span class="nav-icon">▤</span> Standings</button>
+      </nav>
+      <div class="sidebar-spacer"></div>
+      <div class="team-card"><div class="team-crest">A</div><div><strong>APEX GRAND PRIX</strong><small>Constructors · 8th</small></div><span class="team-menu">···</span></div>
+      <div class="sidebar-footer"><span class="green-pip"></span> SYSTEMS NOMINAL <span class="version">v1.0.25</span></div>
+    </aside>
+    <main class="main-content">
+      <header class="topbar">
+        <div class="breadcrumb"><span>TEAM HQ</span><b>/</b><strong id="breadcrumb-page">OVERVIEW</strong></div>
+        <div class="topbar-right"><div class="weather"><span class="weather-icon">☀</span><span>SAKHIR <b>31°</b></span><i></i><small>DRY · 12% RAIN</small></div><div class="top-divider"></div><div class="cash-display"><small>AVAILABLE FUNDS</small><strong id="money-top">$42.8M</strong></div><button class="avatar" title="Team principal">JD</button></div>
+      </header>
+      <section class="page" id="page-overview">
+        <div class="page-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> THE 2025 FIA FORMULA ONE WORLD CHAMPIONSHIP</div><h1>TEAM <em>OVERVIEW</em></h1></div><button class="date-pill"><span>▦</span> SATURDAY, APR 12 <b>›</b></button></div>
+        <div class="stats-grid">
+          <article class="stat-card"><div class="stat-label">CONSTRUCTORS' POSITION <span>↗</span></div><div class="stat-main">08<small> / 10</small><i class="stat-delta up">▲ 1</i></div><div class="stat-foot"><span class="micro-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span>24 PTS THIS SEASON</span></div></article>
+          <article class="stat-card"><div class="stat-label">AVAILABLE FUNDS <span class="green-text">●</span></div><div class="stat-main" id="money-stat">$42.8<small>M</small></div><div class="stat-foot"><span class="stat-positive">+$3.2M</span><span>THIS RACE WEEKEND</span></div></article>
+          <article class="stat-card"><div class="stat-label">CAR PERFORMANCE <span>⌁</span></div><div class="stat-main">78<small class="unit">/ 100</small><i class="stat-delta up">▲ 3</i></div><div class="stat-foot"><div class="tiny-progress"><i style="width:78%"></i></div><span>↑ 3 SINCE LAST ROUND</span></div></article>
+          <article class="stat-card driver-stat"><div class="stat-label">DRIVER FORM <span>◉</span></div><div class="stat-main">A−<small> EXCELLENT</small></div><div class="stat-foot"><div class="driver-avatars"><b>MV</b><b>LC</b></div><span>VERSTAPPEN · LECLERC</span></div></article>
+        </div>
+        <div class="content-grid">
+          <section class="race-card panel">
+            <div class="race-card-head"><div><div class="section-kicker"><span class="live-dot"></span> ROUND 04 <span class="muted">·</span> RACE WEEKEND</div><h2>GULF AIR <span>BAHRAIN</span> GRAND PRIX</h2></div><button class="icon-button" aria-label="More options">···</button></div>
+            <div class="race-art"><canvas id="track-canvas" aria-label="Animated Bahrain circuit visualization"></canvas><div class="track-shade"></div><div class="art-topline"><span>BAHRAIN INTERNATIONAL CIRCUIT</span><span>5.412 KM <b>↗</b></span></div><div class="track-stat"><span>RACE STARTS IN</span><strong id="countdown">00<span>:</span>18<span>:</span>42</strong><small>LIGHTS OUT · 57 LAPS</small></div><div class="track-corner">SAKHIR <b>25° 29' N</b></div><button class="view-toggle" id="view-toggle"><span>◉</span> <span id="view-label">TRACK VIEW</span></button></div>
+            <div class="session-strip"><div class="session-item done"><i>✓</i><span>PRACTICE 1</span><b>COMPLETED</b></div><div class="session-item done"><i>✓</i><span>PRACTICE 2</span><b>COMPLETED</b></div><div class="session-item active"><i>●</i><span>QUALIFYING</span><b>UP NEXT</b></div><div class="session-item"><i>○</i><span>RACE</span><b>19:00</b></div></div>
+            <div class="race-footer"><div class="race-track-info"><span class="track-mini">⌁</span><span><b>15</b> TURNS <i>·</i> <b>308.2 KM</b> TOTAL DISTANCE</span></div><button class="primary-button" id="race-action">ENTER RACE CONTROL <span>→</span></button></div>
+          </section>
+          <section class="side-stack">
+            <article class="panel next-race panel-pad"><div class="panel-title"><h3>UP NEXT</h3><span class="small-link">FULL CALENDAR ↗</span></div><div class="next-race-main"><div class="flag-round">🇸🇦</div><div><div class="next-country">ROUND 04 · APR 11—13</div><strong>BAHRAIN GRAND PRIX</strong><small>Sakhir, Bahrain <i>·</i> 57 laps</small></div></div><div class="race-progress"><div><span>SEASON PROGRESS</span><b>4 <small>/ 24 RACES</small></b></div><div class="progress-track"><i style="width:16.7%"></i></div></div></article>
+            <article class="panel standings-panel"><div class="panel-title"><h3>DRIVER STANDINGS</h3><button class="text-button" data-jump="standings">VIEW ALL →</button></div><div class="standing-row"><span class="rank">01</span><span class="driver-color red"></span><span class="standing-name">M. Verstappen<small>RED BULL RACING</small></span><b>86 <small>PTS</small></b></div><div class="standing-row"><span class="rank">02</span><span class="driver-color papaya"></span><span class="standing-name">L. Norris<small>MCLAREN</small></span><b>78 <small>PTS</small></b></div><div class="standing-row"><span class="rank">03</span><span class="driver-color red"></span><span class="standing-name">C. Leclerc<small>FERRARI</small></span><b>65 <small>PTS</small></b></div><div class="standing-row own"><span class="rank">08</span><span class="driver-color lime"></span><span class="standing-name">A. Albon<small>APEX GRAND PRIX</small></span><b>24 <small>PTS</small></b></div></article>
+            <article class="panel objective-panel"><div class="objective-icon">◎</div><div><div class="objective-label">BOARD EXPECTATION</div><strong>Finish in the points</strong><small>Reward <b>$2.4M</b> · 1 race remaining</small></div><span class="objective-arrow">↗</span></article>
+          </section>
+        </div>
+      </section>
+      <section class="page hidden" id="page-race"></section>
+      <section class="page hidden" id="page-car"></section>
+      <section class="page hidden" id="page-people"></section>
+      <section class="page hidden" id="page-finance"></section>
+      <section class="page hidden" id="page-sponsors"></section>
+      <section class="page hidden" id="page-standings"></section>
+      <div class="toast" id="toast" role="status"></div>
+    </main>
+  </div>
+  <script src="game.js"></script>
+</body>
+</html>
