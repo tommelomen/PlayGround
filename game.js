@@ -11,6 +11,8 @@ const DEFAULT_STATE={
   round:1,
   careerWeek:1,
   breakthroughs:{},
+  randomizedBreakthroughTiming:false,
+  breakthroughSchedule:null,
   upgrades:{power:2,aero:2,reliability:2,tyres:1},
   hq:{windTunnel:1,simulator:1,academy:1,manufacturing:1},
   staff:[],
@@ -72,10 +74,31 @@ const TECHNOLOGY_BREAKTHROUGHS={
   2040:[['Photon Aerodynamics','Light-reactive surface control',8.5],['Zero-Lag AI Copilot','Proactive autonomous optimization',7.9]]
 };
 
+function breakthroughSchedule(){
+  if(state.randomizedBreakthroughTiming){
+    if(!state.breakthroughSchedule||typeof state.breakthroughSchedule!== 'object')state.breakthroughSchedule=createRandomBreakthroughSchedule();
+    return state.breakthroughSchedule;
+  }
+  const schedule={};
+  Object.keys(TECHNOLOGY_BREAKTHROUGHS).forEach(year=>{schedule[year]=Number(year)});
+  return schedule;
+}
+
+function createRandomBreakthroughSchedule(){
+  const schedule={},used=new Set(),historicalYears=Object.keys(TECHNOLOGY_BREAKTHROUGHS).map(Number);
+  historicalYears.forEach(year=>{
+    let arrival;
+    do{arrival=Math.floor(Math.random()*33)+2008}while(used.has(arrival));
+    used.add(arrival);schedule[year]=arrival;
+  });
+  return schedule;
+}
+
 function availableBreakthroughs(){
-  const entries=[];
-  Object.entries(TECHNOLOGY_BREAKTHROUGHS).forEach(([year,items])=>{
-    if(Number(year)<=state.season)items.forEach((item,index)=>entries.push({year:Number(year),id:`${year}-${index}`,name:item[0],description:item[1],cost:item[2]}));
+  const entries=[],schedule=breakthroughSchedule();
+  Object.entries(TECHNOLOGY_BREAKTHROUGHS).forEach(([historicalYear,items])=>{
+    const arrivalYear=Number(schedule[historicalYear]);
+    if(arrivalYear<=state.season)items.forEach((item,index)=>entries.push({year:arrivalYear,historicalYear:Number(historicalYear),id:`${historicalYear}-${index}`,name:item[0],description:item[1],cost:item[2]}));
   });
   return entries;
 }
@@ -112,9 +135,9 @@ function careerYearOptions(){
 }
 function showTeamCreator(){
   const screen=$('#start-screen');if(!screen)return;
-  screen.innerHTML=`<button class="start-back" data-back>← MAIN MENU</button><main class="creator-card"><div class="start-kicker"><i></i> YOUR CAREER STARTS HERE</div><h1>CREATE YOUR <em>TEAM</em></h1><p>Choose your identity and era. The grid is waiting.</p><form id="team-form"><label>START YEAR<select name="startYear" required>${careerYearOptions()}</select></label><label>TEAM NAME<input name="team" maxlength="28" required value="" placeholder="e.g. Nova Racing" autocomplete="organization"></label><label>LEAD DRIVER<input name="driver" maxlength="24" required value="" placeholder="e.g. Mara Voss" autocomplete="off"></label><label>TEAM PRINCIPAL / MANAGER<input name="principal" maxlength="24" required value="" placeholder="Your name" autocomplete="name"></label><label>MANAGER NATIONALITY<input name="nationality" maxlength="24" required value="" placeholder="e.g. Brazilian"></label><fieldset><legend>TEAM LIVERY</legend><div class="color-options"><label><input type="radio" name="color" value="#c5fa55" checked><i style="--swatch:#c5fa55"></i><span>LIME</span></label><label><input type="radio" name="color" value="#48c8ff"><i style="--swatch:#48c8ff"></i><span>ICE</span></label><label><input type="radio" name="color" value="#ff5c69"><i style="--swatch:#ff5c69"></i><span>SCARLET</span></label><label><input type="radio" name="color" value="#ffad4d"><i style="--swatch:#ffad4d"></i><span>AMBER</span></label><label><input type="radio" name="color" value="#c18aff"><i style="--swatch:#c18aff"></i><span>VIOLET</span></label></div></fieldset><button class="creator-submit" type="submit">START YOUR CAREER <span>→</span></button></form></main>`;
+  screen.innerHTML=`<button class="start-back" data-back>← MAIN MENU</button><main class="creator-card"><div class="start-kicker"><i></i> YOUR CAREER STARTS HERE</div><h1>CREATE YOUR <em>TEAM</em></h1><p>Choose your identity and era. The grid is waiting.</p><form id="team-form"><label>START YEAR<select name="startYear" required>${careerYearOptions()}</select></label><label>TEAM NAME<input name="team" maxlength="28" required value="" placeholder="e.g. Nova Racing" autocomplete="organization"></label><label>LEAD DRIVER<input name="driver" maxlength="24" required value="" placeholder="e.g. Mara Voss" autocomplete="off"></label><label>TEAM PRINCIPAL / MANAGER<input name="principal" maxlength="24" required value="" placeholder="Your name" autocomplete="name"></label><label>MANAGER NATIONALITY<input name="nationality" maxlength="24" required value="" placeholder="e.g. Brazilian"></label><fieldset><legend>TEAM LIVERY</legend><div class="color-options"><label><input type="radio" name="color" value="#c5fa55" checked><i style="--swatch:#c5fa55"></i><span>LIME</span></label><label><input type="radio" name="color" value="#48c8ff"><i style="--swatch:#48c8ff"></i><span>ICE</span></label><label><input type="radio" name="color" value="#ff5c69"><i style="--swatch:#ff5c69"></i><span>SCARLET</span></label><label><input type="radio" name="color" value="#ffad4d"><i style="--swatch:#ffad4d"></i><span>AMBER</span></label><label><input type="radio" name="color" value="#c18aff"><i style="--swatch:#c18aff"></i><span>VIOLET</span></label></div></fieldset><label class="timing-option"><input type="checkbox" name="randomizedBreakthroughTiming"><span><b>RANDOMIZE AI TECHNOLOGY TIMING</b><small>Generate one unpredictable breakthrough schedule for this career.</small></span></label><button class="creator-submit" type="submit">START YOUR CAREER <span>→</span></button></form></main>`;
   screen.querySelector('[data-back]').onclick=()=>{screen.remove();mountStartScreen()};
-  screen.querySelector('#team-form').onsubmit=event=>{event.preventDefault();const form=new FormData(event.currentTarget);const principal=String(form.get('principal')).trim(),driver=String(form.get('driver')).trim(),startYear=Number(form.get('startYear'))||2026;state=JSON.parse(JSON.stringify(DEFAULT_STATE));state.team={name:String(form.get('team')).trim(),driver,principal,color:String(form.get('color'))};state.manager={name:principal,nationality:String(form.get('nationality')).trim()||'International',background:'Custom'};state.season=startYear;state.startYear=startYear;state.round=1;state.careerWeek=1;state.drivers[0]={...state.drivers[0],name:driver,signed:true};simClock=0;save();enterGame()};
+  screen.querySelector('#team-form').onsubmit=event=>{event.preventDefault();const form=new FormData(event.currentTarget);const principal=String(form.get('principal')).trim(),driver=String(form.get('driver')).trim(),startYear=Number(form.get('startYear'))||2026;state=JSON.parse(JSON.stringify(DEFAULT_STATE));state.team={name:String(form.get('team')).trim(),driver,principal,color:String(form.get('color'))};state.manager={name:principal,nationality:String(form.get('nationality')).trim()||'International',background:'Custom'};state.season=startYear;state.startYear=startYear;state.round=1;state.careerWeek=1;state.randomizedBreakthroughTiming=form.get('randomizedBreakthroughTiming')==='on';state.breakthroughSchedule=state.randomizedBreakthroughTiming?createRandomBreakthroughSchedule():null;state.drivers[0]={...state.drivers[0],name:driver,signed:true};simClock=0;save();enterGame()};
 }
 function showMore(){
   const screen=$('#start-screen');if(!screen)return;
@@ -232,7 +255,7 @@ function carPage(){
     const pips=[1,2,3,4,5].map(n=>`<i class="${n<=level?'filled':''}"></i>`).join('');
     return `<article class="panel upgrade-card"><div class="upgrade-icon">${icon}</div><div class="upgrade-copy"><div class="section-kicker">${labels[key][0]}</div><h3>${labels[key][1]}</h3><div class="level-pips">${pips}</div></div><div class="upgrade-action"><span>${atMax?'MAX LEVEL':`LVL ${level} / 5`}</span><button class="primary-button compact" data-upgrade="${key}" ${atMax?'disabled':''}>${atMax?'MAXED':`${fmtMoney(cost)} · UPGRADE`}</button></div></article>`;
   }).join('');
-  const breakthroughs=availableBreakthroughs().map(item=>{const researched=Boolean(state.breakthroughs[item.id]?.researched),cost=breakthroughCost(item);return `<article class="panel upgrade-card"><div class="upgrade-icon">${item.year}</div><div class="upgrade-copy"><div class="section-kicker">TECHNOLOGY BREAKTHROUGH · ${item.year}</div><h3>${escapeHTML(item.name)}</h3><p class="muted-copy">${escapeHTML(item.description)}</p></div><div class="upgrade-action"><span>${researched?'RESEARCHED':'COMPETITIVE EDGE'}</span><button class="primary-button compact" data-breakthrough="${item.id}" ${researched?'disabled':''}>${researched?'ACTIVE':fmtMoney(cost)+' · RESEARCH'}</button></div></article>`}).join('');
+  const breakthroughs=availableBreakthroughs().map(item=>{const researched=Boolean(state.breakthroughs[item.id]?.researched),cost=breakthroughCost(item),timingLabel=state.randomizedBreakthroughTiming?`ARRIVAL ${item.year} · HISTORICAL ${item.historicalYear}`:`HISTORICAL BREAKTHROUGH · ${item.historicalYear}`;return `<article class="panel upgrade-card"><div class="upgrade-icon">${item.year}</div><div class="upgrade-copy"><div class="section-kicker">${timingLabel}</div><h3>${escapeHTML(item.name)}</h3><p class="muted-copy">${escapeHTML(item.description)}</p></div><div class="upgrade-action"><span>${researched?'RESEARCHED':'COMPETITIVE EDGE'}</span><button class="primary-button compact" data-breakthrough="${item.id}" ${researched?'disabled':''}>${researched?'ACTIVE':fmtMoney(cost)+' · RESEARCH'}</button></div></article>`}).join('');
   const rivalGap=Math.max(0,availableBreakthroughs().filter(item=>item.year<state.season&&!state.breakthroughs[item.id]?.researched).length);
   return `${pageHead('ENGINE & CHASSIS','CAR <em>&amp; R&amp;D</em>','Develop the machine and close the performance gap.')}<div class="management-grid"><section><div class="section-heading"><h2>DEVELOPMENT TREE</h2><span>SEASON ${state.season}</span></div>${cards}<div class="section-heading"><h2>KNOWN TECHNOLOGY BREAKTHROUGHS</h2><span>${rivalGap?'RIVAL EDGE '+rivalGap:'TECHNOLOGY CAUGHT UP'}</span></div>${breakthroughs}</section><aside class="panel panel-pad car-spec"><div class="panel-title"><h3>CAR SPECIFICATION</h3><span>AP${String(state.season).slice(-2)}</span></div><div class="spec-row"><span>PERFORMANCE</span><b>${78+Object.values(state.upgrades).reduce((a,b)=>a+b,0)+breakthroughBonus()} / 100</b></div><div class="spec-row"><span>CHASSIS</span><b>COMPETITIVE</b></div><div class="spec-row"><span>WEIGHT</span><b>800 KG</b></div><div class="spec-row"><span>POWER UNIT</span><b>HYBRID V6</b></div></aside></div>`;
 }
